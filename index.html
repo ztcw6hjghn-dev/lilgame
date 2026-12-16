@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Oiseau entre les tuyaux</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #dff5ff;
+      font-family: system-ui, sans-serif;
+    }
+
+    canvas {
+      width: min(90vw, 400px);
+      height: auto;
+      border: 3px solid #243746;
+      border-radius: 12px;
+      background: #8ed8f8;
+      touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="jeu" width="400" height="600"></canvas>
+
+  <script>
+    const canvas = document.getElementById("jeu");
+    const ctx = canvas.getContext("2d");
+
+    const oiseau = { x: 90, y: 280, rayon: 15, vitesse: 0 };
+    const gravite = 0.38;
+    const saut = -6.8;
+    const largeurTuyau = 68;
+    const espace = 170;
+
+    let tuyaux = [];
+    let score = 0;
+    let termine = false;
+    let demarre = false;
+
+    function nouveauTuyau(x) {
+      const haut = 70 + Math.random() * 260;
+      const noms = ["Miryam", "Yann", "Miryam & Yann"];
+
+      return {
+        x,
+        haut,
+        nom: noms[Math.floor(Math.random() * noms.length)],
+        compte: false
+      };
+    }
+
+    function recommencer() {
+      oiseau.y = 280;
+      oiseau.vitesse = 0;
+      tuyaux = [nouveauTuyau(300), nouveauTuyau(520)];
+      score = 0;
+      termine = false;
+      demarre = false;
+      dessiner();
+    }
+
+    function action() {
+      if (termine) {
+        recommencer();
+        return;
+      }
+
+      demarre = true;
+      oiseau.vitesse = saut;
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp") {
+        e.preventDefault();
+        action();
+      }
+    });
+
+    canvas.addEventListener("pointerdown", action);
+
+    function dessinerTuyau(t) {
+      const basY = t.haut + espace;
+
+      ctx.fillStyle = "#35a853";
+      ctx.fillRect(t.x, 0, largeurTuyau, t.haut);
+      ctx.fillRect(t.x, basY, largeurTuyau, canvas.height - basY);
+
+      ctx.fillStyle = "#27823e";
+      ctx.fillRect(t.x - 5, t.haut - 18, largeurTuyau + 10, 18);
+      ctx.fillRect(t.x - 5, basY, largeurTuyau + 10, 18);
+
+      ctx.save();
+      ctx.translate(t.x + largeurTuyau / 2, t.haut / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 14px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(t.nom, 0, 5);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(t.x + largeurTuyau / 2, basY + (canvas.height - basY) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillStyle = "white";
+      ctx.font = "bold 14px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(t.nom, 0, 5);
+      ctx.restore();
+    }
+
+    function dessiner() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Fond
+      ctx.fillStyle = "#8ed8f8";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Nuages
+      ctx.fillStyle = "rgba(255,255,255,0.8)";
+      ctx.beginPath();
+      ctx.arc(75, 90, 24, 0, Math.PI * 2);
+      ctx.arc(102, 88, 30, 0, Math.PI * 2);
+      ctx.arc(130, 95, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      tuyaux.forEach(dessinerTuyau);
+
+      // Oiseau
+      ctx.fillStyle = "#ffd43b";
+      ctx.beginPath();
+      ctx.arc(oiseau.x, oiseau.y, oiseau.rayon, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#f08c00";
+      ctx.beginPath();
+      ctx.moveTo(oiseau.x + 12, oiseau.y);
+      ctx.lineTo(oiseau.x + 25, oiseau.y + 5);
+      ctx.lineTo(oiseau.x + 12, oiseau.y + 9);
+      ctx.fill();
+
+      ctx.fillStyle = "#243746";
+      ctx.beginPath();
+      ctx.arc(oiseau.x + 5, oiseau.y - 5, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Score
+      ctx.fillStyle = "#17324d";
+      ctx.font = "bold 26px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(score, canvas.width / 2, 42);
+
+      if (!demarre && !termine) {
+        ctx.font = "bold 18px system-ui";
+        ctx.fillText("Appuie ou clique pour sauter !", canvas.width / 2, 520);
+      }
+
+      if (termine) {
+        ctx.fillStyle = "rgba(0,0,0,0.55)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "white";
+        ctx.font = "bold 34px system-ui";
+        ctx.fillText("Perdu !", canvas.width / 2, 270);
+        ctx.font = "18px system-ui";
+        ctx.fillText("Clique ou appuie pour recommencer", canvas.width / 2, 310);
+      }
+    }
+
+    function collision(t) {
+      const toucheTuyau =
+        oiseau.x + oiseau.rayon > t.x &&
+        oiseau.x - oiseau.rayon < t.x + largeurTuyau &&
+        (oiseau.y - oiseau.rayon < t.haut ||
+         oiseau.y + oiseau.rayon > t.haut + espace);
+
+      return toucheTuyau;
+    }
+
+    function boucle() {
+      if (demarre && !termine) {
+        oiseau.vitesse += gravite;
+        oiseau.y += oiseau.vitesse;
+
+        tuyaux.forEach((t) => {
+          t.x -= 2.5;
+
+          if (!t.compte && t.x + largeurTuyau < oiseau.x) {
+            score++;
+            t.compte = true;
+          }
+
+          if (collision(t)) termine = true;
+        });
+
+        if (tuyaux[0].x + largeurTuyau < 0) {
+          tuyaux.shift();
+          tuyaux.push(nouveauTuyau(430));
+        }
+
+        if (oiseau.y - oiseau.rayon < 0 ||
+            oiseau.y + oiseau.rayon > canvas.height) {
+          termine = true;
+        }
+      }
+
+      dessiner();
+      requestAnimationFrame(boucle);
+    }
+
+    recommencer();
+    boucle();
+  </script>
+</body>
+</html>
